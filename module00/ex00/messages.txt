@@ -1,0 +1,23 @@
+MESSAGE 1
+Tool used: Gemini
+Original prompt: write me an email for my boss
+Result: The AI generated a generic, vague email template with placeholders like [Boss's Name] and [Subject] because it lacked any context about the sender, recipient, or purpose.
+Improved prompt: I am a project manager at Lumio, a 40-person lighting company. Write a professional yet concise email to my manager, Marek, asking for clarification on our upcoming company headquarters relocation from Light City (Ursa Minor Beta) to Magrathea in 5 weeks. Ask specifically for the exact moving date and time, what each employee needs to prepare beforehand, and which relocation expenses are covered by the company. Format it as a ready-to-send email with a clear subject line.
+Result: The AI produced a tailored, structured email addressed to Marek that directly covers the Magrathea relocation timeline, preparation tasks, and expense coverage in a professional tone.
+What made the difference: Providing specific character context, naming the recipient, defining clear questions to answer, and specifying the desired email format eliminated generic placeholders and produced an actionable message.
+
+MESSAGE 2
+Tool used: Gemini
+Original prompt: dinner idea
+Result: The AI listed several random, broad dinner categories (like pasta, stir-fry, or tacos) without considering preparation time, serving size, or ingredients on hand.
+Improved prompt: Suggest a quick dinner idea for tonight for a household of 4 people (2 adults and 2 children aged 9 and 6). We are currently packing moving boxes, so the meal must take 20 minutes or less to prepare, require minimal cleanup, and be kid-friendly. Give me one specific recipe with a short ingredient list and step-by-step instructions.
+Result: The AI suggested a one-pan cheesy chicken and veggie quesadilla recipe with exact portions for 4 people, a 15-minute prep/cook time, and minimal dishes to wash.
+What made the difference: Specifying the household size, children's ages, time limit, and the constraint of minimal cleanup while packing turned a vague request into an actionable meal plan.
+
+MESSAGE 3
+Tool used: Gemini
+Original prompt: explain pensions
+Result: The AI gave a dense, financial-jargon-heavy explanation of retirement funds, employer contributions, and government tax rules suitable for an adult.
+Improved prompt: Explain what a pension is to my 9-year-old child, who just asked why their grandmother doesn't go to work anymore. Keep the explanation under 100 words, use a warm and simple tone, and use a relatable everyday analogy like a piggy bank so a 9-year-old can easily understand it.
+Result: The AI wrote a short, warm explanation comparing a pension to a special grown-up piggy bank that grandmother and her workplace put small coins into every month while she worked, so she now has enough saved to rest and enjoy her time.
+What made the difference: Defining the target audience's age, the emotional context of the question, a strict word limit, and requesting a simple analogy completely transformed the tone and vocabulary
