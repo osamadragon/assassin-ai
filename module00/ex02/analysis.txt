@@ -1,0 +1,43 @@
+1. NOTICE PERIOD IN THE LEASE
+The lease (Article 6.1) requires a notice period of three (3) months, at any time,
+given by recorded delivery with acknowledgement of receipt, bailiff's notice, or hand
+delivery against a signed receipt. This matches the general rule of the Housing Code
+(Article L-212), but the lease does not mention the reduced notice cases.
+
+2. REDUCED NOTICE PERIOD
+- Possible: yes
+- Reason(s): 
+  1) The flat is in Light City (Ursa Minor Beta), which is listed as a high-demand
+     rental area in the appendix of the Housing Code.
+  2) Additional reason: I am following my employer, Lumio, which is moving its
+     headquarters to Magrathea (relocation by the employer).
+  The reason must be stated in the notice letter and proof must be attached
+  (otherwise the 3-month period applies). The Housing Code is mandatory (Article
+  L-210), so the lease cannot remove this right even though it does not mention it.
+- Article(s) of the Housing Code: Article L-213, 1° (high-demand area) and 2°
+  (relocation by employer); Article L-210 (mandatory provisions)
+
+3. EARLIEST DEPARTURE
+- Letter sent: today (10 December 7419), by recorded delivery with acknowledgement
+  of receipt
+- Estimated receipt by the landlord: in 3 days (13 December 7419)
+- Earliest possible departure: in 1 month and 3 days (13 January 7420)
+- Compatible with the move in 5 weeks: yes
+- Explanation: The notice period starts when the landlord RECEIVES the letter, not
+  when it is sent (Article L-214). With the reduced 1-month notice (Article L-213),
+  the lease ends around 13 January 7420, one day before the move (5 weeks = 14
+  January 7420). Rent and charges are only owed until the end of the notice period
+  (Article L-215). The margin is tight: the letter must be sent today. With the
+  standard 3-month notice, the lease would end around 13 March 7420, meaning about
+  2 months of extra rent (about €4,100) for nothing.
+
+4. FORBIDDEN CLAUSES
+| Lease clause (article) | What it says                                          | Housing Code article that forbids it |
+|------------------------|-------------------------------------------------------|--------------------------------------|
+| Article 4.1            | Rent must be paid exclusively by direct debit         | Article L-220 a)                     |
+| Article 4.2            | 10% penalty of the rent per week of late payment      | Article L-220 b)                     |
+| Article 7.3            | Insurance must be taken exclusively with Vogon        | Article L-220 d)                     |
+|                        | Insurance, the agency's partner                       |                                      |
+| Article 7.5            | Keeping any pet whatsoever is strictly forbidden      | Article L-220 c)                     |
+These clauses are deemed unwritten and have no effect; the rest of the lease still
+applies (Article L-220).
