@@ -1,0 +1,500 @@
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.animation as animation
+from matplotlib.colors import LinearSegmentedColormap
+import shutil
+import sys
+from pathlib import Path
+import os
+import wave
+import struct
+import math
+import subprocess
+
+try:
+    import imageio_ffmpeg
+except ImportError:
+    imageio_ffmpeg = None
+
+try:
+    import winsound
+except ImportError:
+    winsound = None
+
+rng = np.random.default_rng(3)
+
+# الأشكال
+trunk = [(-30, -300), (30, -300), (30, -230), (-30, -230)]
+layers = [
+    [(-190, -230), (190, -230), (0, -90)],
+    [(-160, -130), (160, -130), (0, 20)],
+    [(-130, -30), (130, -30), (0, 110)],
+    [(-100, 60), (100, 60), (0, 190)],
+    [(-70, 140), (70, 140), (0, 250)],
+]
+greens = ['#0B6B2E', '#12843A', '#1A9A47', '#23B055', '#2FC464']
+ang = np.pi / 2 + np.arange(10) * np.pi / 5
+star = [
+    ((35 if i % 2 == 0 else 15) * np.cos(a),
+     285 + (35 if i % 2 == 0 else 15) * np.sin(a))
+    for i, a in enumerate(ang)
+]
+shapes = [trunk] + layers + [star]
+fills = ['#6B3A1E'] + greens + ['#E53935']
+balls = [
+    (-70, -185, 16), (80, -195, 16), (-40, -85, 14), (55, -65, 14),
+    (-30, 15, 12), (38, 40, 12), (-15, 115, 10), (22, 180, 9),
+    (-110, -200, 12), (115, -110, 11), (-85, -95, 10)
+]
+gifts = [
+    (-150, -300, 60, 45, '#C62828', '#2E7D32'),
+    (90, -300, 70, 35, '#2E7D32', '#C62828'),
+    (-70, -300, 45, 30, '#E53935', '#F5F5F5'),
+]
+snow = np.c_[
+    rng.uniform(-300, 300, 70),
+    rng.uniform(-380, 360, 70),
+    rng.uniform(1, 3.2, 70),
+]
+
+# الخلفية
+grad = np.linspace(0, 1, 256)[:, None] * np.ones((1, 2))
+cm = LinearSegmentedColormap.from_list('bg', ['#3A0A12', '#0A2A1C'])
+
+# التوقيت (بالإطارات)
+S = 12
+F1 = len(shapes) * S
+F2 = len(shapes) * 6
+F3 = len(layers) * 6
+F4 = len(balls) * 5
+F5 = len(gifts) * 8
+T = F1 + F2 + F3 + F4 + F5 + 40
+ANIM_INTERVAL_MS = 50
+EXPORT_FPS = 20
+MUSIC_DURATION_SECONDS = 120.0
+
+fig = plt.figure(figsize=(5, 7), dpi=100)
+ax = fig.add_axes([0, 0, 1, 1])
+
+
+def garland(k, prog):
+    """مسار زينة متموج غير متماثل يتكيف مع عرض كل طبقة."""
+    base_y, apex_y = layers[k][0][1], layers[k][2][1]
+    half_w = layers[k][1][0]
+    ys = np.linspace(base_y + 22, base_y + (apex_y - base_y) * 0.62, 80)
+    taper = half_w * (1 - (ys - base_y) / (apex_y - base_y)) * 0.82
+    phase_shift = k * 0.85
+    wave_profile = 0.72 * np.sin(np.linspace(0, np.pi * 4, 80) + phase_shift) + 0.28 * np.cos(
+        np.linspace(0, np.pi * 1.5, 80) - phase_shift * 0.5
+    )
+    xs = taper * wave_profile + 8 * np.sin(k + 1.0)
+    n = int(80 * prog)
+    return xs[:n], ys[:n]
+
+
+def update(f):
+    ax.clear()
+    ax.axis('off')
+    ax.set_xlim(-300, 300)
+    ax.set_ylim(-380, 360)
+    ax.imshow(
+        grad,
+        extent=(-300, 300, -380, 360),
+        cmap=cm,
+        aspect='auto',
+        origin='upper',
+        zorder=0,
+    )
+
+    # الثلج
+    sy = (snow[:, 1] - f * snow[:, 2] * 1.5 + 380) % 740 - 380
+    ax.scatter(
+        snow[:, 0] + 10 * np.sin(f / 10 + snow[:, 1]),
+        sy,
+        s=snow[:, 2] * 4,
+        c='white',
+        alpha=0.8,
+        zorder=1,
+    )
+
+    # الخطوط ثم التلوين
+    for i, shape in enumerate(shapes):
+        prog = np.clip((f - i * S) / S, 0, 1)
+        if prog >= 1:
+            ax.fill(*zip(*shape), color=fills[i], ec='white', lw=1, zorder=2)
+        elif prog > 0:
+            points = np.array(shape + [shape[0]])
+            seg = np.cumsum(np.r_[0, np.hypot(*np.diff(points, axis=0).T)])
+            distance = prog * seg[-1]
+            k = max(1, np.searchsorted(seg, distance))
+            k = min(k, len(points) - 1)
+            visible = list(points[:k])
+            a, b = points[k - 1], points[k]
+            denom = seg[k] - seg[k - 1] + 1e-9
+            visible.append(
+                a + (b - a) * (distance - seg[k - 1]) / denom
+            )
+            visible = np.array(visible)
+            ax.plot(visible[:, 0], visible[:, 1], color='white', lw=5,
+                    alpha=0.25, zorder=3)
+            ax.plot(visible[:, 0], visible[:, 1], color='white', lw=2,
+                    zorder=3)
+
+    # الخيوط الحمراء ونقاط الإضاءة الوامضة
+    b0 = F1 + F2
+    for k in range(len(layers)):
+        prog = np.clip((f - b0 - k * 6) / 6, 0, 1)
+        if prog > 0:
+            xs, ys = garland(k, prog)
+            ax.plot(xs, ys, color='#E53935', lw=3.5, zorder=4)
+            lx, ly = xs[::8], ys[::8]
+            for idx, (px, py) in enumerate(zip(lx, ly)):
+                twinkle = 0.5 + 0.5 * math.sin(f * 0.35 + k * 1.4 + idx * 1.1)
+                bulb_color = '#FFE082' if (idx + k) % 2 == 0 else '#FF8A80'
+                ax.add_patch(plt.Circle(
+                    (px, py), 6.5 + 3.5 * twinkle,
+                    color=bulb_color, alpha=0.14 + 0.16 * twinkle, zorder=4,
+                ))
+                ax.add_patch(plt.Circle(
+                    (px, py), 2.6 + 1.8 * twinkle,
+                    color=bulb_color, alpha=0.35 + 0.65 * twinkle, zorder=6,
+                ))
+
+    # الكرات مع حركة تأرجح خفيفة
+    b1 = b0 + F3
+    for j, (x, y, r) in enumerate(balls):
+        prog = np.clip((f - b1 - j * 5) / 5, 0, 1)
+        if prog > 0:
+            sway_angle = 0.14 * math.sin(f * 0.12 + j * 0.9)
+            sway_x = x + 16.0 * math.sin(sway_angle)
+            sway_y = y - 3.5 * (1.0 - math.cos(sway_angle))
+            ax.add_patch(plt.Circle(
+                (sway_x, sway_y), r * prog * 1.6,
+                color='#FF5252', alpha=0.25, zorder=4,
+            ))
+            ax.add_patch(plt.Circle(
+                (sway_x, sway_y), r * prog,
+                color='#D32F2F' if j % 2 == 0 else '#F5F5F5',
+                ec='white', lw=1, zorder=5,
+            ))
+            ax.add_patch(plt.Circle(
+                (sway_x - r * 0.3 * prog, sway_y + r * 0.3 * prog),
+                r * 0.25 * prog,
+                color='white', alpha=0.7, zorder=6,
+            ))
+
+    # الهدايا
+    b2 = b1 + F4
+    for j, (x, y, w, h, c1, c2) in enumerate(gifts):
+        prog = np.clip((f - b2 - j * 8) / 8, 0, 1)
+        if prog > 0:
+            hh = h * prog
+            ax.add_patch(plt.Rectangle(
+                (x, y), w, hh, color=c1, ec='white', lw=1, zorder=5,
+            ))
+            ax.add_patch(plt.Rectangle(
+                (x + w / 2 - 5, y), 10, hh, color=c2, zorder=6,
+            ))
+            ax.add_patch(plt.Rectangle(
+                (x, y + hh / 2 - 5), w, 10, color=c2, zorder=6,
+            ))
+
+    # توهّج النجمة والنص
+    tw = b2 + F5
+    if f > tw - 10:
+        r = 1 + 0.15 * np.sin(f / 3)
+        ax.add_patch(plt.Circle(
+            (0, 285), 55 * r, color='#FF5252', alpha=0.18, zorder=3,
+        ))
+    if f > tw:
+        ax.text(
+            0, -355, 'Merry Christmas!', ha='center', color='white',
+            fontsize=17, fontweight='bold', zorder=9,
+            alpha=min(1, (f - tw) / 15),
+        )
+
+
+ani = animation.FuncAnimation(
+    fig,
+    update,
+    frames=T,
+    interval=ANIM_INTERVAL_MS,
+    repeat=True,
+)
+
+# Music: multi-part synthesized festive arrangement with melody, harmony, bass, and chimes.
+MUSIC_FPS = 44100
+
+
+def midi_to_hz(note, t=0.0, vibrato_rate=5.5, vibrato_depth_semitones=0.06):
+    """يحوّل رقم النوتة إلى تردد مع اهتزاز صوتي تدريجي بعد بداية النوتة."""
+    onset = min(1.0, max(0.0, (t - 0.08) / 0.12))
+    vibrato_semitones = onset * vibrato_depth_semitones * math.sin(2 * math.pi * vibrato_rate * t)
+    return 440.0 * (2 ** ((note + vibrato_semitones - 69) / 12))
+
+
+def synthesize_christmas_music(output_path, target_duration=MUSIC_DURATION_SECONDS):
+    """Create a full 120-second multi-voice holiday music arrangement in WAV format."""
+    tempo = 120
+    beat = 60.0 / tempo
+
+    # جملة موسيقية كاملة من مقطعين متتابعين لإضفاء تنوع وحركة مستمرة
+    melody_part_a = [
+        (64, 0.5), (64, 0.5), (64, 1.0),
+        (64, 0.5), (64, 0.5), (64, 1.0),
+        (64, 0.5), (67, 0.5), (60, 0.75), (62, 0.25),
+        (64, 2.0),
+        (65, 0.5), (65, 0.5), (65, 0.75), (65, 0.25),
+        (65, 0.5), (64, 0.5), (64, 0.5), (64, 0.25), (64, 0.25),
+        (67, 0.5), (67, 0.5), (65, 0.5), (62, 0.5),
+        (60, 2.0),
+    ]
+
+    melody_part_b = [
+        (67, 0.5), (69, 0.5), (67, 0.5), (64, 0.5),
+        (62, 0.5), (64, 0.5), (60, 1.0),
+        (65, 0.5), (67, 0.5), (69, 0.5), (67, 0.5),
+        (64, 2.0),
+        (67, 0.5), (69, 0.5), (67, 0.5), (64, 0.5),
+        (62, 0.5), (64, 0.5), (65, 0.5), (67, 0.5),
+        (69, 1.0), (67, 1.0),
+        (64, 2.0),
+    ]
+
+    harmony_part_a = [
+        (60, 0.5), (60, 0.5), (60, 1.0),
+        (60, 0.5), (60, 0.5), (60, 1.0),
+        (60, 0.5), (64, 0.5), (55, 0.75), (59, 0.25),
+        (60, 2.0),
+        (60, 0.5), (60, 0.5), (62, 0.75), (62, 0.25),
+        (62, 0.5), (60, 0.5), (60, 0.5), (59, 0.25), (59, 0.25),
+        (64, 0.5), (64, 0.5), (62, 0.5), (59, 0.5),
+        (55, 2.0),
+    ]
+
+    harmony_part_b = [
+        (64, 0.5), (65, 0.5), (64, 0.5), (60, 0.5),
+        (59, 0.5), (60, 0.5), (55, 1.0),
+        (62, 0.5), (64, 0.5), (65, 0.5), (64, 0.5),
+        (60, 2.0),
+        (64, 0.5), (65, 0.5), (64, 0.5), (60, 0.5),
+        (59, 0.5), (60, 0.5), (62, 0.5), (64, 0.5),
+        (65, 1.0), (64, 1.0),
+        (60, 2.0),
+    ]
+
+    bass_part_a = [
+        (48, 2.0), (48, 2.0), (48, 2.0), (48, 2.0),
+        (41, 2.0), (43, 2.0), (43, 2.0), (48, 2.0),
+    ]
+
+    bass_part_b = [
+        (48, 2.0), (43, 2.0), (45, 2.0), (48, 2.0),
+        (48, 2.0), (43, 2.0), (41, 2.0), (48, 2.0),
+    ]
+
+    full_melody = melody_part_a + melody_part_b
+    full_harmony = harmony_part_a + harmony_part_b
+    full_bass = bass_part_a + bass_part_b
+
+    loop_duration = sum(beats * beat for _, beats in full_melody)
+    duration = target_duration
+    sample_count = int(duration * MUSIC_FPS)
+    samples = bytearray(sample_count * 2)
+
+    def add_note(
+        note,
+        start_seconds,
+        length_seconds,
+        volume=0.20,
+        vibrato_depth=0.06,
+        harmonics=(1.0, 0.32, 0.12),
+    ):
+        start = int(start_seconds * MUSIC_FPS)
+        end = min(sample_count, int((start_seconds + length_seconds) * MUSIC_FPS))
+        if start >= sample_count or end <= start:
+            return
+        h1, h2, h3 = harmonics
+        phase_1 = 0.0
+        phase_2 = 0.0
+        phase_3 = 0.0
+        dt = 1.0 / MUSIC_FPS
+        for i in range(start, end):
+            t = (i - start) / MUSIC_FPS
+            frequency = midi_to_hz(note, t=t, vibrato_depth_semitones=vibrato_depth)
+            phase_1 += 2 * math.pi * frequency * dt
+            phase_2 += 4 * math.pi * frequency * dt
+            phase_3 += 6 * math.pi * frequency * dt
+            attack = min(1.0, t / 0.02)
+            release = max(0.0, 1.0 - max(0.0, t - length_seconds + 0.14) / 0.14)
+            envelope = attack * release
+            tone = (
+                h1 * math.sin(phase_1)
+                + h2 * math.sin(phase_2)
+                + h3 * math.sin(phase_3)
+            )
+            value = int(32767 * volume * envelope * tone)
+            offset = i * 2
+            previous = struct.unpack_from('<h', samples, offset)[0]
+            mixed = max(-32768, min(32767, previous + value))
+            struct.pack_into('<h', samples, offset, mixed)
+
+    loop_cursor = 0.0
+    while loop_cursor < duration:
+        # اللحن الرئيسي
+        cursor = loop_cursor
+        for note, beats in full_melody:
+            if cursor >= duration:
+                break
+            length = beats * beat
+            add_note(
+                note,
+                cursor,
+                length,
+                volume=0.18,
+                vibrato_depth=0.065,
+                harmonics=(1.0, 0.34, 0.14),
+            )
+            cursor += length
+
+        # طبقة التناغم (Harmony)
+        cursor = loop_cursor
+        for note, beats in full_harmony:
+            if cursor >= duration:
+                break
+            length = beats * beat
+            add_note(
+                note,
+                cursor,
+                length,
+                volume=0.09,
+                vibrato_depth=0.04,
+                harmonics=(1.0, 0.22, 0.06),
+            )
+            cursor += length
+
+        # خط الباس الإيقاعي
+        cursor = loop_cursor
+        for note, beats in full_bass:
+            if cursor >= duration:
+                break
+            length = beats * beat
+            add_note(
+                note,
+                cursor,
+                length * 0.92,
+                volume=0.11,
+                vibrato_depth=0.02,
+                harmonics=(1.0, 0.40, 0.10),
+            )
+            cursor += length
+
+        # أجراس احتفالية خفيفة كل نبضتين
+        chime_cursor = loop_cursor
+        step_idx = 0
+        while chime_cursor < min(duration, loop_cursor + loop_duration):
+            chime_note = 72 if step_idx % 2 == 0 else 76
+            add_note(
+                chime_note,
+                chime_cursor,
+                beat * 0.45,
+                volume=0.045,
+                vibrato_depth=0.0,
+                harmonics=(1.0, 0.55, 0.35),
+            )
+            chime_cursor += beat * 2.0
+            step_idx += 1
+
+        loop_cursor += loop_duration
+
+    # خفوت تدريجي ناعم في آخر ثانيتين من الدقيقتين
+    fade_samples = min(sample_count, int(2.0 * MUSIC_FPS))
+    for i in range(sample_count - fade_samples, sample_count):
+        remaining = (sample_count - i) / max(1, fade_samples)
+        offset = i * 2
+        val = struct.unpack_from('<h', samples, offset)[0]
+        struct.pack_into('<h', samples, offset, int(val * remaining))
+
+    with wave.open(str(output_path), 'wb') as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(MUSIC_FPS)
+        wav.writeframes(bytes(samples))
+
+
+def play_christmas_music(wav_path):
+    if winsound is not None:
+        winsound.PlaySound(str(wav_path), winsound.SND_FILENAME | winsound.SND_ASYNC)
+
+
+def stop_christmas_music():
+    if winsound is not None:
+        winsound.PlaySound(None, winsound.SND_FILENAME)
+
+
+def mux_music_into_mp4(mp4_path, wav_path):
+    """Add the soundtrack to the exported MP4 using FFmpeg."""
+    temporary_path = mp4_path.with_name(mp4_path.stem + '_with_music.mp4')
+    command = [
+        ffmpeg_executable,
+        '-y', '-i', str(mp4_path), '-i', str(wav_path),
+        '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
+        '-c:a', 'aac', '-b:a', '192k', '-shortest',
+        str(temporary_path),
+    ]
+    subprocess.run(command, check=True, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL)
+    os.replace(temporary_path, mp4_path)
+
+
+if __name__ == '__main__':
+    output_dir = Path(__file__).resolve().parent
+    music_requested = '--no-music' not in sys.argv
+    render_requested = '--render' in sys.argv
+    music_path = output_dir / 'christmas_music.wav'
+
+    if music_requested:
+        synthesize_christmas_music(music_path, target_duration=MUSIC_DURATION_SECONDS)
+
+    if not render_requested:
+        print('Drawing the Christmas tree... close the window to finish.')
+        if music_requested:
+            play_christmas_music(music_path)
+        try:
+            plt.show()
+        finally:
+            if music_requested:
+                stop_christmas_music()
+    else:
+        if shutil.which('ffmpeg') or imageio_ffmpeg:
+            output_path = output_dir / 'christmas_tree_red_green.mp4'
+            ffmpeg_executable = shutil.which('ffmpeg')
+            if ffmpeg_executable is None:
+                ffmpeg_executable = imageio_ffmpeg.get_ffmpeg_exe()
+            plt.rcParams['animation.ffmpeg_path'] = ffmpeg_executable
+            ani.save(
+                str(output_path),
+                writer=animation.FFMpegWriter(fps=EXPORT_FPS),
+                dpi=100,
+            )
+            if music_requested:
+                mux_music_into_mp4(output_path, music_path)
+            print(f'Video created: {output_path}')
+        else:
+            output_path = output_dir / 'christmas_tree_red_green.gif'
+            ani.save(
+                str(output_path),
+                writer=animation.PillowWriter(fps=EXPORT_FPS),
+                dpi=100,
+            )
+            print(f'FFmpeg not available, file saved as GIF: {output_path}')
+
+    # Keep the final frame available for quick viewing.
+    update(T - 1)
+    preview_path = output_dir / 'christmas_tree.png'
+    fig.savefig(str(preview_path), dpi=100)
+    print(f'Preview created: {preview_path}')
+    plt.close(fig)
+
